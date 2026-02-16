@@ -1,0 +1,972 @@
+"""
+Stats O Locked Website - Standalone Version
+Just run: python3 run_website.py
+Then open: http://localhost:5000
+"""
+
+from flask import Flask, render_template_string, request, jsonify
+import json
+
+app = Flask(__name__)
+
+# Sample data
+EVENTS_DATA = [
+    {
+        'id': 1,
+        'title': 'Tech Workshop 2026',
+        'category': 'workshop',
+        'date': '2026-03-15',
+        'time': '10:00 AM',
+        'description': 'Learn the latest web technologies including React, Node.js, and modern frameworks',
+        'venue': 'Computer Lab 1',
+        'capacity': 50
+    },
+    {
+        'id': 2,
+        'title': 'Hackathon Championship',
+        'category': 'competition',
+        'date': '2026-04-20',
+        'time': '9:00 AM',
+        'description': '24-hour coding challenge with amazing prizes and networking opportunities',
+        'venue': 'Main Auditorium',
+        'capacity': 100
+    },
+    {
+        'id': 3,
+        'title': 'Guest Lecture: AI & ML',
+        'category': 'seminar',
+        'date': '2026-05-10',
+        'time': '2:00 PM',
+        'description': 'Industry experts share insights on artificial intelligence and machine learning',
+        'venue': 'Seminar Hall',
+        'capacity': 200
+    },
+    {
+        'id': 4,
+        'title': 'Mobile App Development',
+        'category': 'workshop',
+        'date': '2026-05-25',
+        'time': '11:00 AM',
+        'description': 'Build your first mobile app using Flutter and Dart',
+        'venue': 'Computer Lab 2',
+        'capacity': 40
+    },
+    {
+        'id': 5,
+        'title': 'Game Dev Jam',
+        'category': 'competition',
+        'date': '2026-06-15',
+        'time': '10:00 AM',
+        'description': 'Create a game in 48 hours! Theme revealed at start',
+        'venue': 'Innovation Center',
+        'capacity': 80
+    }
+]
+
+TEAM_DATA = {
+    'leadership': [
+        {'name': 'President', 'role': 'President', 'email': 'pres@stats_o_locked.edu', 'linkedin': '#', 'github': '#'},
+        {'name': 'vice president', 'role': 'Vice President', 'email': 'vpres@stats_o_locked.edu', 'linkedin': '#', 'github': '#'},
+        {'name': 'Secretary', 'role': 'Secretary', 'email': 'secr@stats_o_locked.edu', 'linkedin': '#', 'github': '#'}
+    ],
+    'technical': [
+        {'name': 'Sankil', 'role': 'Technical Head', 'email': 'techlead@stats_o_locked.edu', 'linkedin': '#', 'github': '#'},
+        {'name': 'Web dev', 'role': 'Web Developer', 'email': 'webdev@stats_o_locked.edu', 'linkedin': '#', 'github': '#'},
+        {'name': 'Design Lead', 'role': 'Design Lead', 'email': 'deslead@stats_o_locked.edu', 'linkedin': '#', 'github': '#'},
+        {'name': 'App dev', 'role': 'App Developer', 'email': 'appdev@stats_o_locked.edu', 'linkedin': '#', 'github': '#'}
+    ],
+    'core': [
+        {'name': 'Eve cord', 'role': 'Event Coordinator', 'email': 'evecord@stats_o_locked.edu', 'linkedin': '#'},
+        {'name': 'Mark head', 'role': 'Marketing Head', 'email': 'markhead@stats_o_locked.edu', 'linkedin': '#'},
+        {'name': 'manager', 'role': 'Sponsorship Manager', 'email': 'man@stats_o_locked.edu', 'linkedin': '#'}
+    ]
+}
+
+# HTML Template (embedded)
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stats O Locked - Innovation & Excellence</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #8b5cf6;
+            --accent: #ec4899;
+            --success: #10b981;
+            --error: #ef4444;
+            --dark: #1e293b;
+            --gray: #64748b;
+            --light: #f8fafc;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: var(--dark);
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            cursor: pointer;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--dark);
+            font-weight: 500;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--primary);
+            transition: width 0.3s;
+        }
+
+        .nav-links a:hover::after,
+        .nav-links a.active::after {
+            width: 100%;
+        }
+
+        /* Mobile Toggle */
+        .mobile-toggle {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+        }
+
+        .mobile-toggle span {
+            width: 25px;
+            height: 3px;
+            background: var(--dark);
+            margin: 3px 0;
+            transition: 0.3s;
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+            min-height: 100vh;
+            padding-top: 80px;
+        }
+
+        .page.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        /* Hero */
+        .hero {
+            min-height: 90vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 8s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+            padding: 2rem;
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero p {
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .cta-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: white;
+            color: var(--primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: white;
+            border: 2px solid white;
+        }
+
+        .btn-secondary:hover {
+            background: white;
+            color: var(--primary);
+        }
+
+        /* Sections */
+        .section {
+            padding: 4rem 2rem;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .section-subtitle {
+            text-align: center;
+            font-size: 1.2rem;
+            color: var(--gray);
+            margin-bottom: 3rem;
+        }
+
+        /* Cards */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+
+        .card-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--primary);
+        }
+
+        /* Event Card */
+        .event-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .event-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+        }
+
+        .event-header {
+            height: 200px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            color: white;
+        }
+
+        .event-body {
+            padding: 1.5rem;
+        }
+
+        .event-category {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            background: var(--light);
+            color: var(--primary);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: capitalize;
+            margin-bottom: 0.5rem;
+        }
+
+        .event-title {
+            font-size: 1.4rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .event-meta {
+            color: var(--gray);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .event-meta div {
+            margin-bottom: 0.3rem;
+        }
+
+        /* Filter Buttons */
+        .filter-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 3rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 0.75rem 1.5rem;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .filter-btn:hover,
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.875rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert.success {
+            background: var(--success);
+            color: white;
+        }
+
+        .alert.error {
+            background: var(--error);
+            color: white;
+        }
+
+        /* Contact Info */
+        .contact-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .info-card {
+            text-align: center;
+            padding: 2rem;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .info-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Team */
+        .team-card {
+            text-align: center;
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+        }
+
+        .team-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .team-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            margin: 0 auto 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+        }
+
+        .team-role {
+            color: var(--primary);
+            font-weight: 600;
+            margin: 0.5rem 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .nav-links {
+                position: fixed;
+                top: 70px;
+                left: -100%;
+                width: 100%;
+                height: calc(100vh - 70px);
+                background: white;
+                flex-direction: column;
+                padding: 2rem;
+                transition: left 0.3s;
+            }
+
+            .nav-links.active {
+                left: 0;
+            }
+
+            .mobile-toggle {
+                display: flex;
+            }
+
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero p {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="nav-container">
+            <div class="logo" onclick="showPage('home')">🚀 Stats O Locked</div>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#" class="nav-link active" onclick="showPage('home')">Home</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('about')">About</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('team')">Team</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('events')">Events</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('contact')">Contact</a></li>
+            </ul>
+            <div class="mobile-toggle" onclick="toggleMenu()">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Home Page -->
+    <div id="home" class="page active">
+        <div class="hero">
+            <div class="hero-content">
+                <h1>Welcome to Stats O Locked</h1>
+                <p>Empowering Innovation, Building Tomorrow's Leaders</p>
+                <div class="cta-buttons">
+                    <button class="btn btn-primary" onclick="showPage('events')">Explore Events</button>
+                    <button class="btn btn-secondary" onclick="showPage('about')">Learn More</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="section" style="background: var(--light);">
+            <div class="container">
+                <h2 class="section-title">Our Mission</h2>
+                <p class="section-subtitle">To foster innovation, collaboration, and technical excellence</p>
+                
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-icon">💡</div>
+                        <h3>Innovation</h3>
+                        <p>Encouraging creative thinking and breakthrough ideas in technology</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">🤝</div>
+                        <h3>Collaboration</h3>
+                        <p>Building a community of passionate tech enthusiasts</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">🎯</div>
+                        <h3>Excellence</h3>
+                        <p>Striving for the highest standards in all endeavors</p>
+                    </div>
+                </div>
+
+                <h2 class="section-title">Upcoming Events</h2>
+                <div id="homeEvents" class="cards-grid"></div>
+                <div style="text-align: center;">
+                    <button class="btn btn-primary" onclick="showPage('events')">View All Events</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- About Page -->
+    <div id="about" class="page">
+        <div class="container section">
+            <h1 class="section-title">About Our Club</h1>
+            <p class="section-subtitle">A legacy of innovation and excellence since 2020</p>
+            
+            <div class="card" style="margin-bottom: 3rem;">
+                <h3>Our Story</h3>
+                <p>Founded in 2020, Stats O Locked has grown from a small group of passionate students into one of the premier technical organizations on campus. We've organized over 10 events, trained thousands of students, and built a thriving community of innovators.</p>
+            </div>
+
+            <h2 class="section-title">Our Journey</h2>
+            <div style="max-width: 800px; margin: 0 auto;">
+                <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--primary);">
+                    <h3 style="color: var(--primary);">2026 - National Recognition</h3>
+                    <p>Won Best Technical Club Award and organized the best campus hackathon</p>
+                </div>
+                <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--primary);">
+                    <h3 style="color: var(--primary);">2022 - Expansion</h3>
+                    <p>Launched mentorship program and expanded to 100+ members</p>
+                </div>
+                <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--primary);">
+                    <h3 style="color: var(--primary);">2021 - First Major Event</h3>
+                    <p>Successfully organized our first inter-college tech fest</p>
+                </div>
+                <div class="card" style="border-left: 4px solid var(--primary);">
+                    <h3 style="color: var(--primary);">2020 - Foundation</h3>
+                    <p>Stats O Locked established with 20 founding members</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Team Page -->
+    <div id="team" class="page">
+        <div class="container section">
+            <h1 class="section-title">Meet Our Team</h1>
+            <p class="section-subtitle">The brilliant minds driving innovation</p>
+            
+            <div id="teamContent"></div>
+        </div>
+    </div>
+
+    <!-- Events Page -->
+    <div id="events" class="page">
+        <div class="container section">
+            <h1 class="section-title">Our Events</h1>
+            <p class="section-subtitle">Workshops, competitions, and learning opportunities</p>
+            
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="filterEvents('all')">All Events</button>
+                <button class="filter-btn" onclick="filterEvents('workshop')">Workshops</button>
+                <button class="filter-btn" onclick="filterEvents('competition')">Competitions</button>
+                <button class="filter-btn" onclick="filterEvents('seminar')">Seminars</button>
+            </div>
+
+            <div id="eventsGrid" class="cards-grid"></div>
+        </div>
+    </div>
+
+    <!-- Contact Page -->
+    <div id="contact" class="page">
+        <div class="container section">
+            <h1 class="section-title">Get In Touch</h1>
+            <p class="section-subtitle">We'd love to hear from you!</p>
+            
+            <div style="max-width: 800px; margin: 0 auto;">
+                <div class="alert success" id="contactSuccess">✅ Message sent successfully!</div>
+                <div class="alert error" id="contactError">❌ Failed to send message</div>
+
+                <form id="contactForm" class="card">
+                    <div class="form-group">
+                        <label>Name *</label>
+                        <input type="text" name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Email *</label>
+                        <input type="email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Subject *</label>
+                        <input type="text" name="subject" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Message *</label>
+                        <textarea name="message" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Send Message</button>
+                </form>
+
+                <div class="contact-info">
+                    <div class="info-card">
+                        <div class="info-icon">📧</div>
+                        <h3>Email</h3>
+                        <p>stats_o_locked@university.edu</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📱</div>
+                        <h3>Phone</h3>
+                        <p>+91 1244217890</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📍</div>
+                        <h3>Location</h3>
+                        <p>Room 601,Academic Block 1</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allEvents = [];
+        let allTeam = {};
+
+        // Load data on page load
+        window.onload = async function() {
+            await loadEvents();
+            await loadTeam();
+            displayHomeEvents();
+            displayAllEvents();
+            displayTeam();
+        };
+
+        async function loadEvents() {
+            const response = await fetch('/api/events');
+            const data = await response.json();
+            allEvents = data.events || [];
+        }
+
+        async function loadTeam() {
+            const response = await fetch('/api/team');
+            const data = await response.json();
+            allTeam = data.team || {};
+        }
+
+        function displayHomeEvents() {
+            const container = document.getElementById('homeEvents');
+            const events = allEvents.slice(0, 2);
+            container.innerHTML = events.map(e => createEventCard(e)).join('');
+        }
+
+        function displayAllEvents() {
+            const container = document.getElementById('eventsGrid');
+            container.innerHTML = allEvents.map(e => createEventCard(e)).join('');
+        }
+
+        function createEventCard(event) {
+            const icons = { workshop: '🔧', competition: '🏆', seminar: '🎤' };
+            return `
+                <div class="event-card" data-category="${event.category}">
+                    <div class="event-header">${icons[event.category] || '📅'}</div>
+                    <div class="event-body">
+                        <span class="event-category">${event.category}</span>
+                        <h3 class="event-title">${event.title}</h3>
+                        <div class="event-meta">
+                            <div>📅 ${formatDate(event.date)}</div>
+                            <div>⏰ ${event.time}</div>
+                            <div>📍 ${event.venue}</div>
+                        </div>
+                        <p>${event.description}</p>
+                        <button class="btn btn-primary" onclick="registerEvent(${event.id})" style="margin-top: 1rem;">Register Now</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function formatDate(date) {
+            return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function displayTeam() {
+            const container = document.getElementById('teamContent');
+            let html = '';
+            
+            if (allTeam.leadership) {
+                html += '<h2 style="text-align: center; margin-bottom: 2rem;">Leadership</h2>';
+                html += '<div class="cards-grid">' + allTeam.leadership.map(m => createTeamCard(m)).join('') + '</div>';
+            }
+            
+            if (allTeam.technical) {
+                html += '<h2 style="text-align: center; margin: 3rem 0 2rem;">Technical Team</h2>';
+                html += '<div class="cards-grid">' + allTeam.technical.map(m => createTeamCard(m)).join('') + '</div>';
+            }
+            
+            if (allTeam.core) {
+                html += '<h2 style="text-align: center; margin: 3rem 0 2rem;">Core Members</h2>';
+                html += '<div class="cards-grid">' + allTeam.core.map(m => createTeamCard(m)).join('') + '</div>';
+            }
+            
+            container.innerHTML = html;
+        }
+
+        function createTeamCard(member) {
+            const avatar = member.name.split(' ').map(n => n[0]).join('');
+            return `
+                <div class="team-card">
+                    <div class="team-avatar">${avatar}</div>
+                    <h3>${member.name}</h3>
+                    <p class="team-role">${member.role}</p>
+                    <p style="color: var(--gray);">${member.email}</p>
+                </div>
+            `;
+        }
+
+        function showPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(page).classList.add('active');
+            
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.getElementById('navLinks').classList.remove('active');
+            window.scrollTo(0, 0);
+        }
+
+        function toggleMenu() {
+            document.getElementById('navLinks').classList.toggle('active');
+        }
+
+        function filterEvents(category) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            const cards = document.querySelectorAll('#eventsGrid .event-card');
+            cards.forEach(card => {
+                if (category === 'all' || card.dataset.category === category) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        async function registerEvent(id) {
+            const name = prompt('Enter your name:');
+            const email = prompt('Enter your email:');
+            
+            if (name && email) {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ event_id: id, name, email })
+                });
+                const data = await response.json();
+                alert(data.message);
+            }
+        }
+
+        document.getElementById('contactForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            
+            const response = await fetch('/api/contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                document.getElementById('contactSuccess').classList.add('show');
+                e.target.reset();
+                setTimeout(() => document.getElementById('contactSuccess').classList.remove('show'), 3000);
+            } else {
+                document.getElementById('contactError').classList.add('show');
+                setTimeout(() => document.getElementById('contactError').classList.remove('show'), 3000);
+            }
+        });
+    </script>
+</body>
+</html>
+"""
+
+# Routes
+@app.route('/')
+@app.route('/<path:path>')
+def home(path=None):
+    return render_template_string(HTML_TEMPLATE)
+
+# API Endpoints
+@app.route('/api/events')
+def api_get_events():
+    category = request.args.get('category', 'all')
+    if category != 'all':
+        filtered = [e for e in EVENTS_DATA if e['category'] == category]
+        return jsonify({'success': True, 'events': filtered})
+    return jsonify({'success': True, 'events': EVENTS_DATA})
+
+@app.route('/api/team')
+def api_get_team():
+    return jsonify({'success': True, 'team': TEAM_DATA})
+
+@app.route('/api/register', methods=['POST'])
+def api_register():
+    data = request.get_json()
+    print(f"✅ Registration: {data}")
+    return jsonify({
+        'success': True,
+        'message': f'Successfully registered for event {data.get("event_id")}!'
+    })
+
+@app.route('/api/contact', methods=['POST'])
+def api_contact():
+    data = request.get_json()
+    print(f"✉️ Contact form: {data}")
+    return jsonify({
+        'success': True,
+        'message': 'Thank you! Your message has been sent.'
+    })
+
+if __name__ == '__main__':
+    print("\n" + "="*50)
+    print("🚀 Stats O Locked WEBSITE STARTING...")
+    print("="*50)
+    print("\n📡 Server running at: http://localhost:5000")
+    print("\n📄 Pages available:")
+    print("   • Home:    http://localhost:5000")
+    print("   • About:   http://localhost:5000/about")
+    print("   • Team:    http://localhost:5000/team")
+    print("   • Events:  http://localhost:5000/events")
+    print("   • Contact: http://localhost:5000/contact")
+    print("\n🔌 API Endpoints working:")
+    print("   • GET  /api/events")
+    print("   • GET  /api/team")
+    print("   • POST /api/register")
+    print("   • POST /api/contact")
+    print("\n💡 Press Ctrl+C to stop the server")
+    print("="*50 + "\n")
+    
+    app.run(debug=True, host='0.0.0.0', port=5000)
